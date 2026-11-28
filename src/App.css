@@ -1329,6 +1329,12 @@ a {
   .hero-card{
     max-width: 340px;
   }
+  .education-card > div:last-child{
+    padding: 16px;
+  }
+  .year-block{
+    padding: 10px !important;
+  }
   .hero-actions{
     display: none;
   }
@@ -1354,7 +1360,9 @@ a {
     min-height: 50px;
     padding: 6px;
   }
-
+  .education-card h4{
+    margin-bottom: 8px;
+  }
   .social-strip .social-text {
     display: none;
   }

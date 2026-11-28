@@ -278,6 +278,27 @@ const featuredProjects = [
     image: '/img/estatepulse-app.png',
     url: 'https://estatepulse-ai.vercel.app/app',
   },
+  {
+    eyebrow: 'E-commerce Marketplace',
+    title: 'Vintage Watch Collection',
+    text: 'A luxury watch marketplace where users can buy and sell premium timepieces. Features a hero carousel, recommended watch listings with condition, origin and price details, popular brand browsing, search, and a responsive footer with app download links.',
+    image: '/img/vintage-watch-home.png',
+    url: 'https://vintagewatchcollection.netlify.app/home',
+  },
+  {
+    eyebrow: 'Seller Onboarding',
+    title: 'Vintage Watch – Private Seller Setup',
+    text: 'A multi-step seller onboarding flow (Documents → Address → Bank Info) with a progress stepper and front/back upload areas for business registration, address proof and identity proof.',
+    image: '/img/vintage-watch-seller.png',
+    url: 'https://vintagewatchcollection.netlify.app/home',
+  },
+  {
+    eyebrow: 'Authentication',
+    title: 'Vintage Watch – Login',
+    text: 'A clean login screen with email/password fields, show/hide password toggle, password reset link, social sign-in (Apple, Facebook, Google) and a continue-as-guest option.',
+    image: '/img/vintage-watch-login.png',
+    url: 'https://vintagewatchcollection.netlify.app/home',
+  },
 ];
 
 function ProjectCarousel() {

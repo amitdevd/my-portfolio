@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mera Toon Channel – Funny Cartoon</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0a1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Bangers', cursive;
+      overflow: hidden;
+    }
+
+    #channel-title {
+      color: #FFD700;
+      font-size: 2rem;
+      letter-spacing: 4px;
+      text-shadow: 3px 3px 0 #FF4500, 5px 5px 0 #000;
+      margin-bottom: 12px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    #canvas-wrapper {
+      position: relative;
+      border: 5px solid #FFD700;
+      border-radius: 18px;
+      box-shadow: 0 0 40px #FF4500aa, 0 0 80px #FFD70055;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      background: #87CEEB;
+    }
+
+    #controls {
+      margin-top: 18px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .btn {
+      font-family: 'Bangers', cursive;
+      font-size: 1.2rem;
+      letter-spacing: 2px;
+      padding: 10px 28px;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn:hover { transform: scale(1.1); box-shadow: 0 6px 20px #0006; }
+    .btn:active { transform: scale(0.96); }
+
+    #playBtn  { background: linear-gradient(135deg, #FFD700, #FF6B00); color: #000; }
+    #resetBtn { background: linear-gradient(135deg, #00C9FF, #92FE9D); color: #000; }
+    #muteBtn  { background: linear-gradient(135deg, #f953c6, #b91d73); color: #fff; }
+
+    #subtitle-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(0,0,0,0.75);
+      color: #FFD700;
+      font-family: 'Comic Neue', cursive;
+      font-size: 1.1rem;
+      text-align: center;
+      padding: 8px 16px;
+      min-height: 40px;
+      transition: opacity 0.3s;
+      letter-spacing: 1px;
+    }
+
+    #episode-badge {
+      position: absolute;
+      top: 12px; right: 14px;
+      background: #FF4500;
+      color: #fff;
+      font-size: 0.9rem;
+      padding: 4px 12px;
+      border-radius: 20px;
+      letter-spacing: 2px;
+      border: 2px solid #FFD700;
+    }
+  </style>
+</head>
+<body>
+
+<div id="channel-title">🎬 MERA TOON CHANNEL 🎬</div>
+
+<div id="canvas-wrapper">
+  <canvas id="toonCanvas" width="720" height="405"></canvas>
+  <div id="subtitle-bar">▶ Play dabao aur cartoon shuru karo! 😄</div>
+  <div id="episode-badge">EP 01</div>
+</div>
+
+<div id="controls">
+  <button class="btn" id="playBtn"  onclick="togglePlay()">▶ PLAY</button>
+  <button class="btn" id="resetBtn" onclick="resetAnim()">↺ RESET</button>
+  <button class="btn" id="muteBtn"  onclick="toggleMute()">🔊 SOUND</button>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  AUDIO ENGINE  (Web Audio API)
+// ─────────────────────────────────────────────
+let audioCtx = null;
+let muted = false;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTone(freq, type, dur, vol = 0.3, delay = 0) {
+  if (muted) return;
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ctx.currentTime + delay + dur);
+  gain.gain.setValueAtTime(vol, ctx.currentTime + delay);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+  osc.start(ctx.currentTime + delay);
+  osc.stop(ctx.currentTime + delay + dur);
+}
+
+function playNoise(dur, vol = 0.1, delay = 0) {
+  if (muted) return;
+  const ctx = getAudioCtx();
+  const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  src.buffer = buf; src.connect(gain); gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(vol, ctx.currentTime + delay);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+  src.start(ctx.currentTime + delay);
+}
+
+function sfxIntro()    { [261,329,392,523].forEach((f,i)=>playTone(f,'sine',0.25,0.35,i*0.12)); }
+function sfxJump()     { playTone(300,'square',0.15,0.25); playTone(600,'square',0.12,0.2,0.1); }
+function sfxBoing()    { const ctx=getAudioCtx(); const o=ctx.createOscillator(); const g=ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.type='sine'; o.frequency.setValueAtTime(100,ctx.currentTime); o.frequency.exponentialRampToValueAtTime(800,ctx.currentTime+0.25); g.gain.setValueAtTime(0.4,ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.35); o.start(); o.stop(ctx.currentTime+0.35); }
+function sfxSlip()     { playTone(500,'sawtooth',0.05,0.2); playTone(200,'sawtooth',0.3,0.25,0.05); playNoise(0.15,0.08,0.1); }
+function sfxLaugh()    { [400,450,400,500,400].forEach((f,i)=>playTone(f,'triangle',0.1,0.2,i*0.1)); }
+function sfxOuch()     { playTone(250,'square',0.08,0.3); playNoise(0.1,0.15,0.08); playTone(180,'square',0.2,0.3,0.12); }
+function sfxCelebrate(){ [523,659,784,1047].forEach((f,i)=>{ playTone(f,'sine',0.3,0.3,i*0.1); playTone(f*1.5,'triangle',0.15,0.15,i*0.1+0.05); }); }
+function sfxWhistle()  { const ctx=getAudioCtx(); const o=ctx.createOscillator(); const g=ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.type='sine'; o.frequency.setValueAtTime(1200,ctx.currentTime); o.frequency.linearRampToValueAtTime(800,ctx.currentTime+0.5); g.gain.setValueAtTime(0.2,ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.5); o.start(); o.stop(ctx.currentTime+0.5); }
+
+function toggleMute() {
+  muted = !muted;
+  document.getElementById('muteBtn').textContent = muted ? '🔇 MUTED' : '🔊 SOUND';
+}
+
+// ─────────────────────────────────────────────
+//  CANVAS & ANIMATION ENGINE
+// ─────────────────────────────────────────────
+const canvas  = document.getElementById('toonCanvas');
+const ctx2    = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const subBar  = document.getElementById('subtitle-bar');
+
+let running = false;
+let animFrame;
+let t = 0;          // global time counter (frames)
+let scene = 0;      // current scene index
+let sceneT = 0;     // frames inside current scene
+
+const SCENES = [
+  { dur: 90,  fn: sceneIntro,     subtitle: '🎬 Mera Toon Channel pesh karta hai...' },
+  { dur: 140, fn: sceneTitleCard, subtitle: '😂 "Funny Cartoon" - Episode 1' },
+  { dur: 180, fn: sceneWalking,   subtitle: '🚶 Character seedha chal raha tha...' },
+  { dur: 160, fn: sceneSlip,      subtitle: '😱 Tabhii... KELA DIKHAA!!' },
+  { dur: 200, fn: sceneFall,      subtitle: '💥 DHAAM!! Seedha gir gaya!' },
+  { dur: 180, fn: sceneOuch,      subtitle: '🤕 "AYYY!! Bahut dard hua!" 😭' },
+  { dur: 160, fn: sceneLaugh,     subtitle: '😂 Sab dekh ke hans rahe hain!' },
+  { dur: 120, fn: sceneCelebrate, subtitle: '🎉 "Koi baat nahi... main uthh gaya!"' },
+  { dur: 100, fn: sceneOutro,     subtitle: '🌟 Subscribe karo - Mera Toon Channel!' },
+];
+
+// ─── DRAWING HELPERS ────────────────────────
+function sky(col1='#87CEEB', col2='#E0F7FF') {
+  const g = ctx2.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, col1); g.addColorStop(1, col2);
+  ctx2.fillStyle = g; ctx2.fillRect(0,0,W,H);
+}
+
+function ground(y=H*0.72, col='#4caf50') {
+  // grass
+  const g = ctx2.createLinearGradient(0,y,0,H);
+  g.addColorStop(0,'#66bb6a'); g.addColorStop(1,'#388e3c');
+  ctx2.fillStyle = g; ctx2.fillRect(0,y,W,H-y);
+  // dirt strip
+  ctx2.fillStyle='#795548'; ctx2.fillRect(0,y+30,W,8);
+}
+
+function cloud(x,y,s=1) {
+  ctx2.fillStyle='#fff';
+  [[0,0,40],[28,−10,30],[50,0,38],[75,−5,25]].forEach(([dx,dy,r])=>{
+    ctx2.beginPath(); ctx2.arc(x+dx*s, y+dy*s, r*s, 0, Math.PI*2); ctx2.fill();
+  });
+}
+
+function sun(x,y,r,glowT) {
+  // glow
+  const g = ctx2.createRadialGradient(x,y,r*0.5,x,y,r*2);
+  g.addColorStop(0,'rgba(255,220,0,0.5)'); g.addColorStop(1,'rgba(255,200,0,0)');
+  ctx2.fillStyle=g; ctx2.beginPath(); ctx2.arc(x,y,r*2,0,Math.PI*2); ctx2.fill();
+  // sun body
+  ctx2.fillStyle='#FFD700'; ctx2.beginPath(); ctx2.arc(x,y,r,0,Math.PI*2); ctx2.fill();
+  // rays
+  ctx2.strokeStyle='#FFA000'; ctx2.lineWidth=3;
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4 + glowT*0.02;
+    ctx2.beginPath(); ctx2.moveTo(x+Math.cos(a)*(r+6),y+Math.sin(a)*(r+6));
+    ctx2.lineTo(x+Math.cos(a)*(r+18),y+Math.sin(a)*(r+18)); ctx2.stroke();
+  }
+  // face
+  ctx2.fillStyle='#8B6000';
+  ctx2.beginPath(); ctx2.arc(x-8,y-5,4,0,Math.PI*2); ctx2.fill();
+  ctx2.beginPath(); ctx2.arc(x+8,y-5,4,0,Math.PI*2); ctx2.fill();
+  ctx2.beginPath(); ctx2.arc(x,y+6,8,0,Math.PI,false); ctx2.fill();
+}
+
+function tree(x,y,s=1) {
+  // trunk
+  ctx2.fillStyle='#795548';
+  ctx2.fillRect(x-8*s, y, 16*s, 50*s);
+  // leaves
+  [0,-22,-40].forEach((dy,i)=>{
+    ctx2.fillStyle = i===0 ? '#2e7d32' : i===1 ? '#388e3c' : '#43a047';
+    ctx2.beginPath(); ctx2.arc(x,(y+dy*s)-10*s,(30-i*3)*s,0,Math.PI*2); ctx2.fill();
+  });
+}
+
+// ─── CARTOON CHARACTER ───────────────────────
+function drawChar(cx, cy, opts={}) {
+  const {
+    scaleX=1, scaleY=1,
+    eyeOffY=0, mouthOpen=0,
+    armAngleL=0.3, armAngleR=-0.3,
+    legAngleL=0, legAngleR=0,
+    blush=false, stars=false,
+    rotate=0, sweat=false
+  } = opts;
+
+  ctx2.save();
+  ctx2.translate(cx, cy);
+  ctx2.rotate(rotate);
+  ctx2.scale(scaleX, scaleY);
+
+  // Shadow
+  ctx2.fillStyle='rgba(0,0,0,0.18)';
+  ctx2.beginPath(); ctx2.ellipse(0,62,28,8,0,0,Math.PI*2); ctx2.fill();
+
+  // LEGS
+  const legColors = ['#1565c0','#1565c0'];
+  [[-12, legAngleL],[12, legAngleR]].forEach(([x,a],i)=>{
+    ctx2.save(); ctx2.translate(x,50); ctx2.rotate(a);
+    ctx2.fillStyle=legColors[i]; ctx2.fillRect(-7,0,14,32);
+    // shoe
+    ctx2.fillStyle='#212121'; ctx2.beginPath();
+    ctx2.ellipse(0,36,12,7,0,0,Math.PI*2); ctx2.fill();
+    ctx2.restore();
+  });
+
+  // BODY
+  const bg = ctx2.createLinearGradient(-22,0,22,50);
+  bg.addColorStop(0,'#FF7043'); bg.addColorStop(1,'#E64A19');
+  ctx2.fillStyle=bg;
+  ctx2.beginPath(); ctx2.roundRect(-22,0,44,52,[12]); ctx2.fill();
+  // shirt stripe
+  ctx2.fillStyle='#fff3'; ctx2.fillRect(-22,22,44,4);
+
+  // ARMS
+  [[-22, armAngleL, -1],[22, armAngleR, 1]].forEach(([x,a,side])=>{
+    ctx2.save(); ctx2.translate(x,14); ctx2.rotate(a);
+    ctx2.fillStyle='#FF7043';
+    ctx2.fillRect(side===-1?-20:0,-7,20,12);
+    // hand
+    ctx2.fillStyle='#FFCC80';
+    ctx2.beginPath(); ctx2.arc(side===-1?-20:20,0,8,0,Math.PI*2); ctx2.fill();
+    ctx2.restore();
+  });
+
+  // NECK
+  ctx2.fillStyle='#FFCC80'; ctx2.fillRect(-8,-10,16,12);
+
+  // HEAD
+  const hg = ctx2.createRadialGradient(-8,-40,5,0,-38,35);
+  hg.addColorStop(0,'#FFE0B2'); hg.addColorStop(1,'#FFCC80');
+  ctx2.fillStyle=hg;
+  ctx2.beginPath(); ctx2.ellipse(0,-38,32,36,0,0,Math.PI*2); ctx2.fill();
+  // outline
+  ctx2.strokeStyle='#BF8040'; ctx2.lineWidth=2;
+  ctx2.beginPath(); ctx2.ellipse(0,-38,32,36,0,0,Math.PI*2); ctx2.stroke();
+
+  // HAIR
+  ctx2.fillStyle='#4E342E';
+  ctx2.beginPath(); ctx2.ellipse(0,-68,24,14,0,Math.PI,Math.PI*2); ctx2.fill();
+  // hair spikes
+  [[-18,-70],[-8,-76],[4,-77],[16,-72]].forEach(([x,y])=>{
+    ctx2.beginPath(); ctx2.arc(x,y,6,0,Math.PI*2); ctx2.fill();
+  });
+
+  // EYES
+  const eyeY = -44 + eyeOffY;
+  [[-13,eyeY],[13,eyeY]].forEach(([ex,ey])=>{
+    ctx2.fillStyle='#fff'; ctx2.beginPath(); ctx2.ellipse(ex,ey,9,10,0,0,Math.PI*2); ctx2.fill();
+    ctx2.fillStyle='#1a237e'; ctx2.beginPath(); ctx2.ellipse(ex+1,ey+1,5,6,0,0,Math.PI*2); ctx2.fill();
+    ctx2.fillStyle='#000'; ctx2.beginPath(); ctx2.arc(ex+1,ey+1,3,0,Math.PI*2); ctx2.fill();
+    ctx2.fillStyle='#fff'; ctx2.beginPath(); ctx2.arc(ex+3,ey-2,2,0,Math.PI*2); ctx2.fill();
+  });
+
+  // EYEBROWS
+  ctx2.strokeStyle='#4E342E'; ctx2.lineWidth=3; ctx2.lineCap='round';
+  [[-13,-56],[13,-56]].forEach(([ex,ey])=>{
+    ctx2.beginPath(); ctx2.moveTo(ex-7,ey); ctx2.lineTo(ex+7,ey-3); ctx2.stroke();
+  });
+
+  // NOSE
+  ctx2.fillStyle='#BF8040'; ctx2.beginPath(); ctx2.arc(0,-36,4,0,Math.PI); ctx2.fill();
+
+  // MOUTH
+  ctx2.strokeStyle='#4E342E'; ctx2.lineWidth=2.5;
+  ctx2.beginPath();
+  if(mouthOpen > 0) {
+    ctx2.fillStyle='#b71c1c';
+    ctx2.beginPath(); ctx2.ellipse(0,-24,14,8+mouthOpen*8,0,0,Math.PI); ctx2.fill();
+    // teeth
+    ctx2.fillStyle='#fff';
+    ctx2.fillRect(-10,-24,8,6); ctx2.fillRect(2,-24,8,6);
+  } else {
+    ctx2.beginPath(); ctx2.arc(0,-24,10,0.2,Math.PI-0.2); ctx2.stroke();
+  }
+
+  // EARS
+  ctx2.fillStyle='#FFCC80';
+  [[-32,-38],[32,-38]].forEach(([ex,ey])=>{
+    ctx2.beginPath(); ctx2.ellipse(ex,ey,7,10,0,0,Math.PI*2); ctx2.fill();
+  });
+
+  // BLUSH
+  if(blush) {
+    ctx2.fillStyle='rgba(255,100,100,0.35)';
+    [[-20,-32],[20,-32]].forEach(([bx,by])=>{
+      ctx2.beginPath(); ctx2.ellipse(bx,by,10,7,0,0,Math.PI*2); ctx2.fill();
+    });
+  }
+
+  // SWEAT DROP
+  if(sweat) {
+    ctx2.fillStyle='#64B5F6';
+    ctx2.beginPath(); ctx2.arc(28,-52,5,0,Math.PI*2); ctx2.fill();
+    ctx2.beginPath(); ctx2.moveTo(26,-47); ctx2.lineTo(28,-38); ctx2.lineTo(30,-47); ctx2.fill();
+  }
+
+  // STARS (dizzy)
+  if(stars) {
+    for(let s=0;s<5;s++){
+      const a = s*Math.PI*2/5 + sceneT*0.08;
+      const sx=Math.cos(a)*42, sy=Math.sin(a)*20-60;
+      ctx2.fillStyle=['#FFD700','#FF4500','#00BCD4','#E040FB','#76FF03'][s];
+      drawStar(sx, sy, 6, 3, 5);
+    }
+  }
+  ctx2.restore();
+}
+
+function drawStar(cx,cy,outer,inner,pts) {
+  ctx2.beginPath();
+  for(let i=0;i<pts*2;i++){
+    const r = i%2===0?outer:inner;
+    const a = (i*Math.PI)/pts - Math.PI/2;
+    i===0 ? ctx2.moveTo(cx+r*Math.cos(a),cy+r*Math.sin(a))
+           : ctx2.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));
+  }
+  ctx2.closePath(); ctx2.fill();
+}
+
+function banana(x,y,rot=0.3) {
+  ctx2.save(); ctx2.translate(x,y); ctx2.rotate(rot);
+  ctx2.strokeStyle='#f9a825'; ctx2.lineWidth=18; ctx2.lineCap='round';
+  ctx2.beginPath(); ctx2.arc(0,0,28,-0.5,Math.PI*0.7); ctx2.stroke();
+  ctx2.strokeStyle='#FFD54F'; ctx2.lineWidth=10;
+  ctx2.beginPath(); ctx2.arc(0,0,28,-0.5,Math.PI*0.7); ctx2.stroke();
+  ctx2.restore();
+}
+
+function speechBubble(x,y,text,w=180,h=50) {
+  ctx2.fillStyle='#fff'; ctx2.strokeStyle='#333'; ctx2.lineWidth=3;
+  ctx2.beginPath(); ctx2.roundRect(x-w/2,y-h,w,h,[15]); ctx2.fill(); ctx2.stroke();
+  // tail
+  ctx2.beginPath(); ctx2.moveTo(x-12,y); ctx2.lineTo(x+12,y); ctx2.lineTo(x,y+20); ctx2.closePath(); ctx2.fill(); ctx2.stroke();
+  ctx2.fillStyle='#1a1a2e'; ctx2.font='bold 15px Comic Neue, cursive'; ctx2.textAlign='center'; ctx2.textBaseline='middle';
+  ctx2.fillText(text, x, y-h/2);
+}
+
+function confetti(frameN) {
+  for(let i=0;i<18;i++){
+    const a=i*137.5+frameN*8;
+    const r=Math.sin(frameN*0.03+i)*120+150;
+    const cx2p=W/2+Math.cos(a*Math.PI/180)*r;
+    const cy2p=Math.sin(frameN*0.04+i*0.5)*80+150;
+    ctx2.fillStyle=['#FFD700','#FF4500','#00BCD4','#E040FB','#76FF03','#FF80AB'][i%6];
+    ctx2.beginPath(); ctx2.arc(cx2p,cy2p,5,0,Math.PI*2); ctx2.fill();
+  }
+}
+
+function particles(cx, cy, count, color, radius, speed) {
+  for(let i=0;i<count;i++){
+    const a=i*Math.PI*2/count;
+    const r=radius*(sceneT/30);
+    ctx2.fillStyle=color;
+    ctx2.beginPath(); ctx2.arc(cx+Math.cos(a)*r, cy+Math.sin(a)*r,5,0,Math.PI*2); ctx2.fill();
+  }
+}
+
+// ─── SCENE FUNCTIONS ─────────────────────────
+function sceneIntro(st) {
+  // starfield bg
+  ctx2.fillStyle='#0a0a2e'; ctx2.fillRect(0,0,W,H);
+  for(let i=0;i<80;i++){
+    const sx=(i*97+st*0.3)%W, sy=(i*53)%H;
+    const br=0.5+0.5*Math.sin(st*0.1+i);
+    ctx2.fillStyle=`rgba(255,255,255,${br})`; ctx2.beginPath(); ctx2.arc(sx,sy,1.5,0,Math.PI*2); ctx2.fill();
+  }
+  // channel logo animate in
+  const progress = Math.min(1, st/50);
+  const scale = 0.4+0.6*progress;
+  ctx2.save(); ctx2.translate(W/2,H/2); ctx2.scale(scale,scale);
+  ctx2.font='bold 70px Bangers, cursive';
+  ctx2.fillStyle='#FFD700';
+  ctx2.strokeStyle='#FF4500'; ctx2.lineWidth=6;
+  ctx2.textAlign='center'; ctx2.textBaseline='middle';
+  ctx2.strokeText('MERA TOON', 0, -30); ctx2.fillText('MERA TOON', 0, -30);
+  ctx2.font='bold 50px Bangers, cursive';
+  ctx2.strokeText('CHANNEL', 0, 30); ctx2.fillText('CHANNEL', 0, 30);
+  // animated stars around logo
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3+st*0.04;
+    ctx2.fillStyle=['#FFD700','#FF4500','#00BCD4','#E040FB','#76FF03','#FF80AB'][i];
+    drawStar(Math.cos(a)*200,Math.sin(a)*80,18,8,5);
+  }
+  ctx2.restore();
+  if(st===5) sfxIntro();
+}
+
+function sceneTitleCard(st) {
+  sky('#1a237e','#283593');
+  // animated gradient overlay
+  const flicker = 0.85+0.15*Math.sin(st*0.2);
+  ctx2.fillStyle=`rgba(0,0,50,${0.3*flicker})`; ctx2.fillRect(0,0,W,H);
+  // big text
+  ctx2.save(); ctx2.translate(W/2, H/2);
+  const bScale = st<20 ? st/20 : 1;
+  ctx2.scale(bScale,bScale);
+  ctx2.font='bold 54px Bangers, cursive';
+  ctx2.fillStyle='#FFD700'; ctx2.strokeStyle='#fff'; ctx2.lineWidth=4;
+  ctx2.textAlign='center'; ctx2.strokeText('"FUNNY CARTOON"', 0,-30); ctx2.fillText('"FUNNY CARTOON"', 0,-30);
+  ctx2.font='30px Bangers, cursive'; ctx2.fillStyle='#fff';
+  ctx2.fillText('Episode 1: Kele ka Karishma 🍌', 0,20);
+  ctx2.restore();
+  // sparkles
+  for(let i=0;i<12;i++){
+    const a=i*30+st*3; const r=140+20*Math.sin(st*0.1+i);
+    ctx2.fillStyle=`hsl(${a},100%,70%)`;
+    drawStar(W/2+Math.cos(a*Math.PI/180)*r, H/2+Math.sin(a*Math.PI/180)*r*0.5, 8, 3, 4);
+  }
+  if(st===5) sfxWhistle();
+}
+
+function sceneWalking(st) {
+  sky(); ground();
+  sun(90,70,35,st); cloud(120,60,1); cloud(380,50,0.8); cloud(550,80,1.1);
+  tree(80,H*0.72-10,1); tree(620,H*0.72-10,0.85);
+  // road
+  ctx2.fillStyle='#78909c'; ctx2.fillRect(0,H*0.72+25,W,20);
+  // dashes
+  ctx2.fillStyle='#FFD700'; for(let d=(-st*2)%80;d<W;d+=80) ctx2.fillRect(d,H*0.72+32,40,6);
+  // walking character
+  const legSwing = Math.sin(st*0.2)*0.35;
+  const charX = 80 + (st/180)*300;
+  const bobY = Math.abs(Math.sin(st*0.2))*-5;
+  drawChar(charX, H*0.72+22+bobY, {
+    legAngleL: legSwing, legAngleR: -legSwing,
+    armAngleL: -legSwing*0.6, armAngleR: legSwing*0.6
+  });
+  // banana on path
+  if(st>50) banana(charX+260, H*0.72+62, 0.4);
+  if(st===10) sfxWhistle();
+}
+
+function sceneSlip(st) {
+  sky(); ground();
+  sun(90,70,35,st); cloud(150,55,1); cloud(500,70,0.9);
+  tree(600,H*0.72-10,0.85);
+  const charX = 380;
+  const charY = H*0.72+22;
+  // banana
+  banana(charX+10, charY+60, 0.4);
+  // character sees banana and eyes go wide
+  const eyePop = Math.min(st/30, 1)*6;
+  drawChar(charX, charY, {
+    eyeOffY: -eyePop, sweat: st>30, mouthOpen: st>60?0.8:0
+  });
+  if(st>80) speechBubble(charX, charY-90, '😱 KELA!!');
+  if(st===60) sfxOuch();
+}
+
+function sceneFall(st) {
+  sky(); ground();
+  sun(90,70,35,st); cloud(200,60,1);
+  const progress = Math.min(st/60,1);
+  const charX = 380 + progress*30;
+  const charY = H*0.72+22;
+  const fallRot = progress*1.8;
+  const slideY = progress*20;
+  // banana (kicked away)
+  if(st<80) banana(charX+40+progress*80, charY+60-progress*60, 0.4+progress);
+  // falling character
+  drawChar(charX, charY+slideY, {
+    rotate: fallRot, legAngleL: 0.8, legAngleR: -0.6,
+    armAngleL: -1.2, armAngleR: 1.2, mouthOpen: 0.9, stars: st>60
+  });
+  // impact dust
+  if(st>55) {
+    const dustA = (st-55)/20;
+    for(let i=0;i<8;i++){
+      const a=i*45*Math.PI/180;
+      ctx2.fillStyle=`rgba(180,160,100,${Math.max(0,0.7-dustA)})`;
+      ctx2.beginPath(); ctx2.arc(charX+Math.cos(a)*dustA*50, charY+35+Math.sin(a)*dustA*30,8,0,Math.PI*2); ctx2.fill();
+    }
+  }
+  // CRASH text
+  if(st>65) {
+    const cScale=1+0.4*Math.sin((st-65)*0.3);
+    ctx2.save(); ctx2.translate(charX, charY-60); ctx2.scale(cScale,cScale);
+    ctx2.font='bold 48px Bangers, cursive';
+    ctx2.fillStyle='#FF4500'; ctx2.strokeStyle='#FFD700'; ctx2.lineWidth=4;
+    ctx2.textAlign='center';
+    ctx2.strokeText('💥 DHAMM!', 0, 0); ctx2.fillText('💥 DHAMM!', 0, 0);
+    ctx2.restore();
+  }
+  if(st===5) sfxBoing();
+  if(st===58) { sfxSlip(); sfxOuch(); }
+}
+
+function sceneOuch(st) {
+  sky(); ground();
+  // character lying down
+  const charX=380, charY=H*0.72+50;
+  drawChar(charX, charY, {
+    rotate: Math.PI/2, stars:true, mouthOpen:0.7,
+    legAngleL:0.3, legAngleR:-0.3, armAngleL:-0.8, armAngleR:0.8, blush:true
+  });
+  speechBubble(charX-60, charY-80, '😭 AYYY!! DARD!!', 160,55);
+  // pain wavy lines
+  for(let i=0;i<5;i++){
+    ctx2.strokeStyle=`hsl(${i*40},100%,60%)`; ctx2.lineWidth=3;
+    ctx2.beginPath(); const wx=charX+60; const wy=charY-40+i*10;
+    ctx2.moveTo(wx,wy); for(let j=0;j<5;j++) ctx2.lineTo(wx+(j+1)*12, wy+(j%2===0?-8:8));
+    ctx2.stroke();
+  }
+  if(st===5) sfxOuch();
+}
+
+function sceneLaugh(st) {
+  sky(); ground();
+  sun(90,70,35,st);
+  // three laughing bystanders
+  const bobY = Math.sin(st*0.3)*8;
+  [200,360,520].forEach((x,i)=>{
+    drawChar(x, H*0.72+22+Math.sin(st*0.3+i)*10, { mouthOpen:0.9, blush:true,
+      armAngleL:-0.8+Math.sin(st*0.2+i)*0.4, armAngleR:0.8-Math.sin(st*0.2+i)*0.4 });
+    speechBubble(x, H*0.72-50, '😂 HAHA!', 110, 40);
+  });
+  // ha ha floating text
+  for(let i=0;i<6;i++){
+    const hx=(i*120+st*2)%W, hy=100+Math.sin(st*0.05+i)*40;
+    ctx2.fillStyle=`hsl(${i*60},100%,55%)`;
+    ctx2.font='bold 28px Bangers, cursive'; ctx2.textAlign='center';
+    ctx2.fillText('HA!', hx, hy);
+  }
+  if(st===5) sfxLaugh();
+}
+
+function sceneCelebrate(st) {
+  sky('#f3e5f5','#e1bee7');
+  ground();
+  confetti(st);
+  const jumpY = Math.abs(Math.sin(st*0.15))*-50;
+  drawChar(W/2, H*0.72+22+jumpY, {
+    mouthOpen:1, armAngleL:-1.3, armAngleR:1.3,
+    legAngleL:0.5, legAngleR:-0.5, blush:true
+  });
+  speechBubble(W/2, H*0.72-60+jumpY, '🎉 MAIN UTHH GAYA!!', 200, 50);
+  if(st%30===5) sfxJump();
+  if(st===5) sfxCelebrate();
+}
+
+function sceneOutro(st) {
+  ctx2.fillStyle='#0a0a2e'; ctx2.fillRect(0,0,W,H);
+  // stars
+  for(let i=0;i<60;i++){
+    const sx=(i*113)%W, sy=(i*77)%H;
+    ctx2.fillStyle=`rgba(255,255,255,${0.5+0.5*Math.sin(st*0.1+i)})`;
+    ctx2.beginPath(); ctx2.arc(sx,sy,1.5,0,Math.PI*2); ctx2.fill();
+  }
+  confetti(st);
+  // text
+  ctx2.save(); ctx2.translate(W/2,H/2);
+  ctx2.font='bold 55px Bangers, cursive'; ctx2.textAlign='center'; ctx2.textBaseline='middle';
+  ctx2.fillStyle='#FFD700'; ctx2.strokeStyle='#FF4500'; ctx2.lineWidth=5;
+  ctx2.strokeText('SUBSCRIBE KARO! 🔔', 0, -40); ctx2.fillText('SUBSCRIBE KARO! 🔔', 0, -40);
+  ctx2.font='28px Bangers, cursive'; ctx2.fillStyle='#fff';
+  ctx2.fillText('Mera Toon Channel', 0, 15);
+  ctx2.font='20px Bangers, cursive'; ctx2.fillStyle='#aaa';
+  ctx2.fillText('New episodes har hafte! 🎬', 0, 50);
+  ctx2.restore();
+  // like / subscribe icons
+  ['👍','🔔','📺'].forEach((icon,i)=>{
+    const bx = W/2-120+i*120;
+    const by = H*0.82+Math.sin(st*0.1+i)*8;
+    ctx2.font='36px serif'; ctx2.textAlign='center'; ctx2.fillText(icon, bx, by);
+  });
+  if(st===5) sfxCelebrate();
+}
+
+// ─── MAIN LOOP ───────────────────────────────
+function drawFrame() {
+  if (!running) return;
+  ctx2.clearRect(0,0,W,H);
+
+  const s = SCENES[scene];
+  sceneT = t;
+  s.fn(sceneT);
+
+  // Progress bar
+  const totalFrames = SCENES.reduce((a,b)=>a+b.dur,0);
+  const elapsed = SCENES.slice(0,scene).reduce((a,b)=>a+b.dur,0) + sceneT;
+  ctx2.fillStyle='rgba(0,0,0,0.5)'; ctx2.fillRect(0,H-8,W,8);
+  ctx2.fillStyle='#FFD700'; ctx2.fillRect(0,H-8,(elapsed/totalFrames)*W,8);
+
+  t++;
+  if(t >= s.dur) {
+    scene++;
+    t = 0;
+    if(scene >= SCENES.length) { scene = SCENES.length-1; t = SCENES[scene].dur; running=false; document.getElementById('playBtn').textContent='▶ REPLAY'; return; }
+    subBar.textContent = SCENES[scene].subtitle;
+  }
+  animFrame = requestAnimationFrame(drawFrame);
+}
+
+function togglePlay() {
+  const btn = document.getElementById('playBtn');
+  if (!running) {
+    if(scene >= SCENES.length-1 && t >= SCENES[scene].dur) { scene=0; t=0; }
+    running = true;
+    subBar.textContent = SCENES[scene].subtitle;
+    btn.textContent = '⏸ PAUSE';
+    drawFrame();
+  } else {
+    running = false;
+    btn.textContent = '▶ PLAY';
+    cancelAnimationFrame(animFrame);
+  }
+}
+
+function resetAnim() {
+  running = false; cancelAnimationFrame(animFrame);
+  scene = 0; t = 0; sceneT = 0;
+  document.getElementById('playBtn').textContent = '▶ PLAY';
+  subBar.textContent = '▶ Play dabao aur cartoon shuru karo! 😄';
+  ctx2.clearRect(0,0,W,H);
+  sceneIntro(0);
+}
+
+// Initial frame
+sceneIntro(0);
+</script>
+</body>
+</html>
