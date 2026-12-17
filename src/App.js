@@ -266,6 +266,20 @@ const education = [
 const featuredProjects = [
   {
     eyebrow: 'Landing Page',
+    title: 'Driver & Ride Booking Platform',
+    text: 'A landing page for an on-demand driver, chauffeur and bike-taxi service. It has a gradient hero with a live trip-tracking phone mockup, key stats, service cards, a three-step how-it-works flow, a safety section (SOS, live tracking, KYC-verified partners) and a reward-coins app download section.',
+    image: '/img/driver-admin-landing.png',
+    url: 'https://ad-admin-panel-live.netlify.app/',
+  },
+  {
+    eyebrow: 'Admin Dashboard',
+    title: 'Driver Platform – Admin Console',
+    text: 'The admin console for the same platform, where operators approve drivers, assign rides, watch a live heat map, handle SOS alerts, settle payouts and set fares. Includes a role-based sign-in for admins and sub-admins with mobile-number login.',
+    image: '/img/driver-admin-login.png',
+    url: 'https://ad-admin-panel-live.netlify.app/login',
+  },
+  {
+    eyebrow: 'Landing Page',
     title: 'EstatePulse AI',
     text: 'EstatePulse AI is a property-focused landing page with a clean product story, prominent call to action, and modern real-estate technology positioning.',
     image: '/img/estatepulse-ai.png',
@@ -298,6 +312,27 @@ const featuredProjects = [
     text: 'A clean login screen with email/password fields, show/hide password toggle, password reset link, social sign-in (Apple, Facebook, Google) and a continue-as-guest option.',
     image: '/img/vintage-watch-login.png',
     url: 'https://vintagewatchcollection.netlify.app/home',
+  },
+  {
+    eyebrow: 'Landing Page',
+    title: 'AD_UI – Delivery Admin Console',
+    text: 'Public landing page for AD_UI, an admin console for food, grocery, pharmacy and parcel delivery. A live order board shows sample orders moving from Placed to Delivered, followed by the four services, the 5-step order flow and all 50 admin modules grouped by area. Built with Expo, React Native Web and TypeScript, and responsive down to mobile.',
+    image: '/img/adminadUI.png',
+    url: 'https://adminadui.netlify.app/',
+  },
+  {
+    eyebrow: 'Authentication',
+    title: 'AD_UI – Login',
+    text: 'Split-screen sign-in with a brand panel and the login form: email and password fields, show/hide password toggle, inline validation, and a forgot-password flow with OTP verification and new password setup. Demo access: any email and a password of 6+ characters.',
+    image: '/img/adminadUI1.png',
+    url: 'https://adminadui.netlify.app/login',
+  },
+  {
+    eyebrow: 'Dashboard',
+    title: 'AD_UI – Admin Dashboard',
+    text: 'Operations dashboard with animated stat cards, revenue and order charts, and a sidebar of 50 modules covering stores, riders, orders, coupons and offers, vendor payouts, tickets and reports. Smooth popups, hover states and form feedback throughout.',
+    image: '/img/adminadUI2.png',
+    url: 'https://adminadui.netlify.app/dashboard',
   },
 ];
 
